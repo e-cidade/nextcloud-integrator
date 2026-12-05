@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
- * Original vendor PHP 5.6 HTTP login + Protocolo RPC + vendor demo PG16
+ * Original vendor PHP HTTP login + Protocolo RPC + vendor demo PG16
  * + shared Nextcloud 35 HTTPS document lifecycle. No production access.
  */
 if (PHP_SAPI !== 'cli' || getenv('ECIDADE_ERP_DISPOSABLE_CI') !== '1'
@@ -248,7 +248,7 @@ try {
     list($loginStatus, $loginBody) = erpHttp('http://127.0.0.1/abrir.php?sAuth=' . rawurlencode($auth), null, $cookie);
     erpAssert(
         $loginStatus === 200 && strpos($loginBody, 'Abrindo E-cidade') !== false,
-        'Original PHP 5.6 vendor login failed'
+        'Original PHP vendor login failed'
     );
 
     // Simulate only the module/window choice after REAL ERP authentication.
@@ -492,7 +492,7 @@ try {
     ), 0, 0);
     erpAssert($bytea === 0, 'Protocolo document bytes persisted in a bytea column');
     erpAssertNoExtraFilesystemCopies('/var/www/html', $bytes, $source, $download);
-    echo "PASS original DBSeller PHP 5.6 login/Protocolo RPC and full Nextcloud 35 HTTPS CRUD, transaction/outbox, no PostgreSQL document-byte duplication or extra ERP filesystem copies\n";
+    echo "PASS original DBSeller PHP login/Protocolo RPC and full Nextcloud 35 HTTPS CRUD, transaction/outbox, no PostgreSQL document-byte duplication or extra ERP filesystem copies\n";
 } catch (Exception $error) {
     fwrite(STDERR, $error->getMessage() . "\n");
     exit(1);
