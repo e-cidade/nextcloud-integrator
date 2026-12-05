@@ -208,6 +208,11 @@ class db_utils
         }
         return new cl_protprocessodocumento();
     }
+    // Same encoding check as the original db_utils runtime dependency.
+    public static function isUTF8($value)
+    {
+        return mb_detect_encoding($value . 'x', 'UTF-8, ISO-8859-1') === 'UTF-8';
+    }
     public static function fieldsMemory($result, $index)
     {
         return pg_fetch_object($result, $index);
@@ -267,6 +272,13 @@ try {
     ), 0, 0);
 
     $_SERVER['PHP_SELF'] = 'synthetic-protocol.php';
+    if ($candidate) {
+        require_once daoPinned(
+            dirname(dirname(dirname($modelPath))) . '/std/DBString.php',
+            'DBString.php',
+            getenv('ECIDADE_DBSELLER_CANDIDATE_STRING_BLOB')
+        );
+    }
     require_once $daoPath;
     require_once $modelPath;
     assertGenerated(class_exists('cl_protprocessodocumento')

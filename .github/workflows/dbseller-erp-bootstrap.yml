@@ -83,7 +83,7 @@ jobs:
           docker compose -p "$ERP_PROJECT" -f tests/compose.dbseller.erp.yml \
             config --format json | jq -e '[.services[] | has("ports")] | all(. == false)'
 
-      - name: Build original DBSeller PHP 5.6 and PostgreSQL 16 images
+      - name: Build original DBSeller PHP and PostgreSQL images
         shell: bash
         run: |
           set -euo pipefail
@@ -280,7 +280,7 @@ jobs:
           {
             echo '### Original DBSeller environment'
             echo "- Candidate SHA: `$DBSELLER_CANDIDATE_SHA`"
-            echo '- Original vendor Dockerfiles: PHP 5.6 + PostgreSQL 16'
+            echo "- Original vendor Dockerfiles: PHP $DBSELLER_ERP_PHP_VERSION + PostgreSQL 16"
             echo '- Original vendor demo SQL restore / LATIN1 schema: validated'
             echo '- Original ERP HTTP index and authenticated session: validated'
             echo '- Real Protocolo RPC document create, read, list, update and delete over Nextcloud 35 HTTPS: validated'
