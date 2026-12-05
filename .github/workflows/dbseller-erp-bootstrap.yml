@@ -110,7 +110,7 @@ jobs:
           log="$RUNNER_TEMP/dbseller-vendor-install.log"
           # Original script can mask failures with '|| true' / '|| echo'.
           # Capture it privately, check the status and then assert real state.
-          if ! "${compose[@]}" exec -T erp-web bash docker/install.sh >"$log" 2>&1; then
+          if ! "${compose[@]}" exec -T erp-web bash /ci/dbseller-erp-install.sh >"$log" 2>&1; then
             echo 'Original DBSeller installer returned an error (private logs not uploaded)' >&2
             exit 1
           fi
@@ -118,6 +118,7 @@ jobs:
             # Emit predefined failure categories, never raw SQL, database
             # records, generated keys, passwords, or Composer credentials.
             echo 'Original DBSeller installer reported an internal failure' >&2
+            grep -E '^vendor-ci-stage: (composer-install|composer-configure-desktop|artisan-cache-clear|artisan-key-generate|artisan-passport-keys|artisan-passport-install) exit=[0-9]+$' "$log" || true
             for category in \
               'Problema ao criar o banco de dados:vendor-database-restore' \
               'Problema ao configurar:vendor-configuration' \
@@ -144,7 +145,16 @@ jobs:
               'requires php:composer-php-version' \
               'Your lock file does not contain a compatible set:composer-platform-mismatch' \
               'Class .* not found:php-class-missing' \
-              'Fatal error:php-fatal-error'; do
+              'Fatal error:php-fatal-error' \
+              'API rate limit exceeded|rate limit|could not authenticate against github:github-rate-limit' \
+              'could not download|failed to download|Failed to execute git clone:composer-download' \
+              'is missing from your system|requires ext-:missing-php-extension' \
+              'not compatible with your PHP version|requires php .*your php version:php-version-mismatch' \
+              'Script .* handling the .* event returned with error code:composer-script-error' \
+              'SQLSTATE|QueryException:artisan-database-error' \
+              'already exists|already generated:existing-resource' \
+              'not allowed to be executed|allow-plugins:composer-plugin-policy' \
+              'Abandoned package|security advisories:composer-security-policy'; do
               pattern="${category%%:*}"
               label="${category#*:}"
               if grep -Eiq "$pattern" "$log"; then
@@ -164,22 +174,19 @@ jobs:
             exit 1
           fi
           rm -f "$log" "$DBSELLER_ERP_ROOT/ecidade/docker/ecidade_base.sql"
-          # Vendor ships a .dist prerequisite manifest but docker/install.sh
-          # does not promote it. Without this file, index.php and login.php
-          # display a configuration error or redirect instead of the login.
-          # Copy only inside the disposable CI checkout after original setup.
+          # Older vendor installers omit some .dist files. Preserve newer
+          # configure-desktop outputs or provide missing defaults in CI.
           "${compose[@]}" exec -T erp-web bash -ec '
             set -e
             cd /var/www/html
             test -s config/require_extensions.xml.dist
-            test ! -e config/require_extensions.xml
-            cp config/require_extensions.xml.dist config/require_extensions.xml
+            test ! -L config/require_extensions.xml
+            if [ ! -e config/require_extensions.xml ]; then cp config/require_extensions.xml.dist config/require_extensions.xml; fi
             test -s config/require_extensions.xml
-            # Required by abrir.php for the release-version check; vendor
-            # installer also omits this .dist promotion.
+            # Required by abrir.php for the release-version check.
             test -s libs/db_acessa.php.dist
-            test ! -e libs/db_acessa.php
-            cp libs/db_acessa.php.dist libs/db_acessa.php
+            test ! -L libs/db_acessa.php
+            if [ ! -e libs/db_acessa.php ]; then cp libs/db_acessa.php.dist libs/db_acessa.php; fi
             test -s libs/db_acessa.php
           '
           # The original application routes this ephemeral fixture through
@@ -221,7 +228,7 @@ jobs:
         run: |
           set -euo pipefail
           docker compose -p "$ERP_PROJECT" -f tests/compose.dbseller.erp.yml \
-            exec -T erp-web bash /ci/dbseller-erp-smoke.sh
+            exec -T -e DBSELLER_ERP_PHP_VERSION="$DBSELLER_ERP_PHP_VERSION" erp-web bash /ci/dbseller-erp-smoke.sh
 
       - name: Start disposable Nextcloud 35 with trusted HTTPS for real ERP
         shell: bash

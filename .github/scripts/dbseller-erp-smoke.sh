@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Run INSIDE the real vendor PHP 5.6/Apache container after install.sh.
+# Run INSIDE the verified vendor PHP/Apache container after install.sh.
 set -euo pipefail
 if [[ ${ECIDADE_ERP_DISPOSABLE_CI:-} != 1 || ${DB_HOST:-} != erp-db \
     || ${DB_DATABASE:-} != ecidade || ! -f /.dockerenv ]]; then
@@ -9,7 +9,11 @@ if [[ ${ECIDADE_ERP_DISPOSABLE_CI:-} != 1 || ${DB_HOST:-} != erp-db \
   exit 2
 fi
 cd /var/www/html
-php -r 'exit(strpos(PHP_VERSION, "5.6.") === 0 ? 0 : 1);'
+case "${DBSELLER_ERP_PHP_VERSION:-}" in
+  5.6|7.4) ;;
+  *) echo 'Invalid expected vendor PHP runtime' >&2; exit 2 ;;
+esac
+php -r 'exit(PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION === getenv("DBSELLER_ERP_PHP_VERSION") ? 0 : 1);'
 for path in .env libs/db_conn.php libs/db_acessa.php config/application.php config/require_extensions.xml vendor/autoload.php; do
   test -s "$path" || { echo "Vendor installation did not create $path" >&2; exit 1; }
 done
@@ -176,5 +180,5 @@ after="$(psql -X -q -v ON_ERROR_STOP=1 -h "$DB_HOST" -U "$DB_USERNAME" -d ecidad
   echo 'Login smoke unexpectedly changed native PostgreSQL large objects' >&2
   exit 1
 }
-echo "Real DBSeller PHP 5.6/PG16/LATIN1 install, $table_count tables, login HTTP and session: PASS"
+echo "Real DBSeller PHP $DBSELLER_ERP_PHP_VERSION/PG16/LATIN1 install, $table_count tables, login HTTP and session: PASS"
 echo 'No Protocolo document CRUD or Nextcloud cutover is claimed by this smoke'
