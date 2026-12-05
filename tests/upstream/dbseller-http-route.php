@@ -175,6 +175,11 @@ class db_utils
         }
         return new cl_protprocessodocumento();
     }
+    // Same encoding check as the original db_utils runtime dependency.
+    public static function isUTF8($value)
+    {
+        return mb_detect_encoding($value . 'x', 'UTF-8, ISO-8859-1') === 'UTF-8';
+    }
     public static function fieldsMemory($result, $index)
     {
         return pg_fetch_object($result, $index);
@@ -299,6 +304,10 @@ try {
     putenv('ECIDADE_ADAPTER=dbseller');
     putenv('ECIDADE_INTEGRATOR_ROOT=/sdk');
     require_once '/sdk/tests/fixtures/SyntheticProtocolStorageHelper.php';
+    require_once syntheticSource(
+        $source . 'std/DBString.php',
+        getenv('ECIDADE_DBSELLER_CANDIDATE_STRING_BLOB')
+    );
     require_once $dao;
     require_once $model;
     $scope = new \ECidade\Nextcloud\Domain\Scope('installation-a', 'municipio-a');

@@ -24,7 +24,7 @@ services:
 
   erp-web:
     build:
-      context: ${DBSELLER_ERP_ROOT:?Exact, disposable DBSeller checkout required}/docker/php56-apache
+      context: ${DBSELLER_ERP_ROOT:?Exact, disposable DBSeller checkout required}/docker/${DBSELLER_ERP_PHP_DIR:?Verified vendor PHP Dockerfile directory required}
     environment:
       DB_HOST: erp-db
       DB_PORT: "5432"

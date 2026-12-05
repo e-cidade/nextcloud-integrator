@@ -39,7 +39,18 @@ fi
 git -C "$root" -c advice.detachedHead=false checkout -q --detach FETCH_HEAD
 [[ "$(git -C "$root" rev-parse HEAD)" == "$sha" ]]
 
-for path in docker/database/Dockerfile docker/php56-apache/Dockerfile \
+# Select only supported vendor runtime paths from the immutable Git tree.
+if [[ -f "$root/docker/php74-apache/Dockerfile" && ! -L "$root/docker/php74-apache/Dockerfile" ]]; then
+  php_dir=php74-apache
+  php_version=7.4
+elif [[ -f "$root/docker/php56-apache/Dockerfile" && ! -L "$root/docker/php56-apache/Dockerfile" ]]; then
+  php_dir=php56-apache
+  php_version=5.6
+else
+  echo 'No supported vendor PHP Dockerfile found' >&2
+  exit 1
+fi
+for path in docker/database/Dockerfile "docker/$php_dir/Dockerfile" \
   ecidade/docker/install.sh ecidade/docker/init.sql ecidade/docker/pos.sql \
   ecidade/docker/ecidade_base.sql.gz ecidade/composer.lock \
   ecidade/FrontController.php ecidade/prot4_processodocumento.RPC.php; do
@@ -54,4 +65,6 @@ for path in docker/database/Dockerfile docker/php56-apache/Dockerfile \
 done
 gzip -t "$root/ecidade/docker/ecidade_base.sql.gz"
 echo "DBSELLER_ERP_ROOT=$root" >> "$GITHUB_ENV"
+echo "DBSELLER_ERP_PHP_DIR=$php_dir" >> "$GITHUB_ENV"
+echo "DBSELLER_ERP_PHP_VERSION=$php_version" >> "$GITHUB_ENV"
 echo "DBSeller ERP source and vendor database are verified at $sha"

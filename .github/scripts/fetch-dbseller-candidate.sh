@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 LibreCode coop and contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Read only four source files from the exact public upstream Git commit.
+# Read only the required source files from the exact public upstream Git commit.
 # Do not check out a mutable ref, trust arbitrary local paths, or repin manifests.
 set -euo pipefail
 
@@ -31,6 +31,7 @@ git -C "$root" remote add origin https://github.com/e-cidade/e-cidade-DBSeller.g
 git -C "$root" sparse-checkout init --no-cone
 git -C "$root" sparse-checkout set --no-cone \
   /ecidade/std/DBLargeObject.php \
+  /ecidade/std/DBString.php \
   /ecidade/model/protocolo/ProcessoDocumento.model.php \
   /ecidade/classes/db_protprocessodocumento_classe.php \
   /ecidade/prot4_processodocumento.RPC.php
@@ -50,6 +51,7 @@ test "$(git -C "$root" rev-parse HEAD)" = "$sha"
 
 for path in \
   ecidade/std/DBLargeObject.php \
+  ecidade/std/DBString.php \
   ecidade/model/protocolo/ProcessoDocumento.model.php \
   ecidade/classes/db_protprocessodocumento_classe.php \
   ecidade/prot4_processodocumento.RPC.php; do
@@ -77,6 +79,7 @@ fi
   echo "DBSELLER_CANDIDATE_VARIANT=$variant"
   echo "ECIDADE_DBSELLER_CANDIDATE_MODEL_BLOB=$model"
   echo "ECIDADE_DBSELLER_CANDIDATE_DAO_BLOB=$dao"
+  echo "ECIDADE_DBSELLER_CANDIDATE_STRING_BLOB=$(git -C "$root" rev-parse HEAD:ecidade/std/DBString.php)"
   echo "ECIDADE_DBSELLER_CANDIDATE_ROUTE_BLOB=$route"
 } >> "$GITHUB_ENV"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

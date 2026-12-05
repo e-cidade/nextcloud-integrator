@@ -175,6 +175,7 @@ jobs:
             -e ECIDADE_MVP_PENDING_READ_KEY="$MVP_SYNTHETIC_PENDING_KEY" \
             -e ECIDADE_DBSELLER_CANDIDATE_MODEL_BLOB="$ECIDADE_DBSELLER_CANDIDATE_MODEL_BLOB" \
             -e ECIDADE_DBSELLER_CANDIDATE_DAO_BLOB="$ECIDADE_DBSELLER_CANDIDATE_DAO_BLOB" \
+            -e ECIDADE_DBSELLER_CANDIDATE_STRING_BLOB="$ECIDADE_DBSELLER_CANDIDATE_STRING_BLOB" \
             --entrypoint php ledger-runner \
             /sdk/tests/upstream/protocolo-generated-dao-contract.php \
             /sdk/.build/dbseller-candidate/ecidade/model/protocolo/ProcessoDocumento.model.php \
