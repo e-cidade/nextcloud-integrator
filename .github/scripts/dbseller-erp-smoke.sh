@@ -64,6 +64,16 @@ grep -Eiq 'usu_login|js_acessar' "$temp/form" || {
 # genuine PHP session/login flow, not the synthetic RPC token in prior tests.
 demo_hash="$(printf dbseller | md5sum | cut -d' ' -f1)"
 auth="$(printf 'DB_login=dbseller&DB_senha=%s' "$demo_hash" | base64 -w 0)"
+# Only examine errors written during the actual authentication request.
+# The vendor handles exceptions in extension/log/error.log, not just PHP logs.
+declare -A error_offsets
+error_logs=(/var/log/php_errors.log /var/log/apache2/error.log /var/www/html/extension/log/error.log)
+for logfile in "${error_logs[@]}"; do
+  error_offsets["$logfile"]=0
+  if [[ -f "$logfile" && -r "$logfile" ]]; then
+    error_offsets["$logfile"]="$(stat -c %s "$logfile")"
+  fi
+done
 login_code="$(curl --silent --show-error --max-time 30 \
   --get --data-urlencode "sAuth=$auth" \
   --cookie-jar "$temp/cookies" --cookie "$temp/cookies" \
@@ -71,15 +81,38 @@ login_code="$(curl --silent --show-error --max-time 30 \
   http://127.0.0.1/abrir.php)"
 if [[ "$login_code" != 200 ]]; then
   echo "Real ERP authenticated endpoint returned HTTP $login_code instead of 200" >&2
-  # Report only the originating PHP filename and line, never the error text.
+  # Restrict output to fixed categories, source paths and SQLSTATE codes.
+  # Never publish error messages or stack trace arguments.
   if [[ "$login_code" == 500 ]]; then
-    for logfile in /var/log/php_errors.log /var/log/apache2/error.log; do
-      if [[ -r "$logfile" ]]; then
-        location="$(grep -Eo '/var/www/html/[a-zA-Z0-9_./-]+\.php( on line |:)[0-9]+' "$logfile" | tail -n 1 || true)"
-        if [[ -n "$location" ]]; then
-          echo "ERP PHP source location: $location" >&2
-          break
-        fi
+    for logfile in "${error_logs[@]}"; do
+      if [[ -f "$logfile" && -r "$logfile" ]]; then
+        delta="$temp/$(basename "$(dirname "$logfile")")-$(basename "$logfile")"
+        tail -c "+$((error_offsets["$logfile"] + 1))" "$logfile" > "$delta"
+        if [[ ! -s "$delta" ]]; then continue; fi
+        echo "ERP diagnostic log: $(basename "$logfile")" >&2
+        for category in \
+          'Permission denied:permission' \
+          'Failed opening required|failed to open stream:include-failure' \
+          'Call to undefined function:undefined-function' \
+          'Call to undefined method:undefined-method' \
+          'Class .* not found:undefined-class' \
+          'Cannot redeclare:duplicate-declaration' \
+          'TypeError|ArgumentCountError:type-error' \
+          'SQLSTATE|QueryException:database-error' \
+          'Undefined column:missing-column' \
+          'Undefined table:missing-table' \
+          'Composer detected issues|platform_check.php:composer-platform' \
+          'Allowed memory size:memory-limit'; do
+          pattern="${category%%:*}"
+          label="${category#*:}"
+          if grep -Eiq "$pattern" "$delta"; then
+            echo "ERP error category: $label" >&2
+          fi
+        done
+        # PHP identifiers only, no free-form exception messages.
+        grep -Eo 'Call to undefined (function|method) [A-Za-z_][A-Za-z0-9_\\:]*|SQLSTATE\[[A-Z0-9]{5}\]' "$delta" | sort -u | head -12 >&2 || true
+        # The actual error site, not the last stack frame.
+        grep -Eo '(thrown in | in )/var/www/html/[a-zA-Z0-9_./-]+\.php( on line |:)[0-9]+' "$delta" | sort -u | head -12 >&2 || true
       fi
     done
   fi
